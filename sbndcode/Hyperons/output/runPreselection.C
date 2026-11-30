@@ -36,8 +36,9 @@ void runPreselection()
     }
 
     PreselectionCuts cuts;
+    const std::string outputFilename = "/data/ooconnor/sbnd/hyperons/preselection_output/preselection_output.root";
     preselection selector(&chain);
-    const PreselectionResults r = selector.Loop(cuts);
+    const PreselectionResults r = selector.Loop(cuts, outputFilename);
 
     // Change this path if the ROOT scripts are run outside the presentations repo.
     const std::string outputDir = "/data/ooconnor/sbnd/hyperons/preselection_output/csv";

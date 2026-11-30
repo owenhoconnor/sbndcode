@@ -2,7 +2,7 @@
 // This class has been automatically generated on
 // Tue Nov 24 18:28:53 2026 by ROOT version 6.40.04
 // from TTree tree/Output TTree
-// found on file: /data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output.root
+// found on file: /data/ooconnor/sbnd/hyperons/preselection_output/preselection_output.root
 //////////////////////////////////////////////////////////
 
 #ifndef reco_W2_lambda_h
@@ -11,6 +11,7 @@
 #include <TROOT.h>
 #include <TChain.h>
 #include <TFile.h>
+#include <TVector3.h>
 
 // Header file for the classes stored in the TTree if any.
 #include "vector"
@@ -331,6 +332,8 @@ public :
    virtual Long64_t LoadTree(Long64_t entry);
    virtual void     Init(TTree *tree);
    virtual void     Loop();
+   double GetInvariantMass(const TVector3& pionMomentum,
+                           const TVector3& protonMomentum);
    virtual bool     Notify();
    virtual void     Show(Long64_t entry = -1);
 };
@@ -343,9 +346,9 @@ reco_W2_lambda::reco_W2_lambda(TTree *tree) : fChain(0)
 // if parameter tree is not specified (or zero), connect the file
 // used to generate this class and read the Tree.
    if (tree == 0) {
-      TFile *f = (TFile*)gROOT->GetListOfFiles()->FindObject("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output.root");
+      TFile *f = (TFile*)gROOT->GetListOfFiles()->FindObject("/data/ooconnor/sbnd/hyperons/preselection_output/preselection_output.root");
       if (!f || !f->IsOpen()) {
-         f = new TFile("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output.root");
+         f = new TFile("/data/ooconnor/sbnd/hyperons/preselection_output/preselection_output.root");
       }
       f->GetObject("tree",tree);
 

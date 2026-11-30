@@ -5,13 +5,45 @@
 #include <cstddef>
 #include <iomanip>
 #include <iostream>
+#include <TFile.h>
+#include <TTree.h>
+#include <memory>
+#include <stdexcept>
 
-PreselectionResults preselection::Loop(const PreselectionCuts& cuts)
+PreselectionResults preselection::Loop(const PreselectionCuts& cuts, const std::string& outputFilename)
 {
+    // Configure output file tree for selected events
+
     PreselectionResults results;
     if (!fChain) return results;
 
     const Long64_t nentries = fChain->GetEntries();
+
+    std::unique_ptr<TFile> outputFile;
+    TTree* selectedTree = nullptr;
+
+    if (!outputFilename.empty()) {
+        if (nentries <= 0 || LoadTree(0) < 0) {
+            throw std::runtime_error("Cannot load input tree");
+        }
+
+        outputFile.reset(TFile::Open(outputFilename.c_str(), "RECREATE"));
+
+        if (!outputFile || outputFile->IsZombie()) {
+            throw std::runtime_error(
+                "Cannot create output file: " + outputFilename
+            );
+        }
+
+        outputFile->cd();
+        selectedTree = fChain->CloneTree(0);
+        if (!selectedTree) {
+            throw std::runtime_error("Cannot clone input tree");
+        }
+
+        selectedTree->SetName("tree");
+        selectedTree->SetTitle("Events surviving preselection");
+    }
 
     for (Long64_t jentry = 0; jentry < nentries; ++jentry) {
         if (LoadTree(jentry) < 0) break;
@@ -104,7 +136,43 @@ PreselectionResults preselection::Loop(const PreselectionCuts& cuts)
             cumulativePass = cumulativePass && pass[cut];
             if (cumulativePass) results.cutflow[stage][category].fill(weight);
         }
+
         results.cutPatterns[pattern][category].fill(weight);
+
+        if (cumulativePass && selectedTree) {
+            if (selectedTree->Fill() < 0) {
+                throw std::runtime_error("Failed to fill selected event tree");
+            }
+        }
+    } // End event loop
+
+    // Write and validate output tree
+
+    if (selectedTree) {
+        Long64_t expectedEntries = 0;
+
+        for (int sample = 0; sample < kNSamples; ++sample) {
+            expectedEntries +=
+            results.cutflow[kNStages - 1][sample].raw;
+        }
+
+        const Long64_t actualEntries = selectedTree->GetEntries();
+
+        std::cout << "\n=== PRESELECTION OUTPUT TREE ===\n"
+                  << "Expected entries: " << expectedEntries << '\n'
+                  << "Actual entries:   " << actualEntries << '\n';
+
+        if (actualEntries != expectedEntries) {
+            throw std::runtime_error("Output tree entries do not match final cutflow");
+        }
+
+        outputFile->cd();
+        if (selectedTree->Write() <= 0) {
+            throw std::runtime_error("Failed to write output tree");
+        }
+
+        outputFile->Close();
+        std::cout << "Wrote selected events to "<< outputFilename << '\n';
     }
 
     // Define cut stages and sample categories for output.
