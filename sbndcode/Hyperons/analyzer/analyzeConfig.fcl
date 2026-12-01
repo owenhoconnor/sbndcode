@@ -11,7 +11,7 @@ analyzeEvents:
   ClusterLabel: "pandoraSCE"
   HitLabel: "gaushit"
   BarycenterFlashMatchLabel: "tpcpmtbarycentermatching" 
-
+  ParticleIDLabel: "pandoraPid"
 }
 
 END_PROLOG

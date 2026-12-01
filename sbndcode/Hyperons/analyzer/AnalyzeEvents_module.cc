@@ -293,6 +293,7 @@ private:
   std::string fShowerLabel;
   std::string fClusterLabel;
   std::string fBarycenterFlashMatchLabel;
+  std::string fParticleIDLabel;
 
   art::ServiceHandle<art::TFileService> tfs;
   art::ServiceHandle<cheat::ParticleInventoryService> particleInventory;
@@ -477,6 +478,12 @@ private:
   std::vector<float> fPfpVertexY;
   std::vector<float> fPfpVertexZ;
 
+  // Particle ID variables
+
+  std::vector<float> fPfpChi2Muon;
+  std::vector<float> fPfpChi2Pion;
+  std::vector<float> fPfpChi2Proton;
+
   // Truth matching parameters
 
   std::vector<int> fPfpTrueTrackID;
@@ -524,6 +531,7 @@ hyperon::AnalyzeEvents::AnalyzeEvents(fhicl::ParameterSet const& pset)
   , fShowerLabel(pset.get<std::string>("ShowerLabel"))
   , fClusterLabel(pset.get<std::string>("ClusterLabel"))
   , fBarycenterFlashMatchLabel(pset.get<std::string>("BarycenterFlashMatchLabel"))
+  , fParticleIDLabel(pset.get<std::string>("ParticleIDLabel"))
   // More initializers here.
 {
   // Call appropriate consumes<>() for any products to be retrieved by this module.
@@ -583,6 +591,9 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
     fPfpVertexX.clear();
     fPfpVertexY.clear();
     fPfpVertexZ.clear();
+  fPfpChi2Muon.clear();
+  fPfpChi2Pion.clear();
+  fPfpChi2Proton.clear();
   fPfpTrueTrackID.clear();
   fPfpTruePDG.clear();
   fPfpNHits.clear();
@@ -1047,6 +1058,12 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
    art::FindManyP<recob::PFParticle> trackToPFPAssoc(trackHandle, evt, fTrackLabel);
    art::FindManyP<recob::PFParticle> showerToPFPAssoc(showerHandle, evt, fShowerLabel);
 
+   // Construct track -> PID associations
+   art::FindManyP<anab::ParticleID> trackPIDAssoc(trackHandle, evt, fParticleIDLabel);
+   if(!trackPIDAssoc.isValid()){
+    std::cerr<<"Warning: track PID associations not found!"<<std::endl;
+   }
+
     for (const art::Ptr<recob::Slice>& slice : sliceVector)
     {
         const bool isNuSlice = (nuSliceKey >= 0 && static_cast<int>(slice.key()) == nuSliceKey);
@@ -1113,6 +1130,46 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
             fPfpTrackEndDirZ.push_back(trackInfo.endDirZ);
             fPfpTrackTheta.push_back(trackInfo.theta);
             fPfpTrackPhi.push_back(trackInfo.phi);
+
+
+            // ------------------------------------------------
+            // Temporary PID diagnostics
+            // ------------------------------------------------
+
+            if (tracks.size() == 1 && trackPIDAssoc.isValid()) {
+
+                const auto& track = tracks.front();
+                if (track.id() == trackHandle.id()) {
+
+                    const auto particleIDs = trackPIDAssoc.at(track.key());
+
+                    std::cout << "\nPFP key: " << pfp.key()
+                              << "\nTrack key: " << track.key()
+                              << "\nTrack ID: " << track->ID()
+                              << "\nTrack length: " << track->Length()
+                              << "\nNumber of PID objects: "
+                              << particleIDs.size()
+                              << std::endl;
+
+                    for (const auto& particleID : particleIDs) {
+
+                        const auto& planeID = particleID->PlaneID();
+
+                        std::cout << "Plane: " << planeID.Plane<< std::endl;
+
+                        const auto& scores = particleID->ParticleIDAlgScores();
+                        for (const auto& score : scores) {
+
+                            std::cout
+                                << "Algorithm: " << score.fAlgName
+                                << " | PDG: " << score.fAssumedPdg
+                                << " | Value: " << score.fValue
+                                << " | Ndf: " << score.fNdf
+                                << std::endl;
+                        }
+                    }
+                }
+            }
 
             // ------------------------------------------------
             // Shower interpretation
