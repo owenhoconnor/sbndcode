@@ -22,3 +22,6 @@ build/
 # External data and results directories
 /data
 /results
+
+# Temporary local development files
+scratch/
