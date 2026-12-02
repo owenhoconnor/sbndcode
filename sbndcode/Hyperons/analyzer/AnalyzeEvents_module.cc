@@ -230,10 +230,10 @@ ShowerRecoInfo GetShowerRecoInfo(const std::vector<art::Ptr<recob::Shower>>& sho
     return info;
 }
 
-Chi2PIDInfo AnalyzeEvents::GetChi2PIDInfo(
+Chi2PIDInfo GetChi2PIDInfo(
     const std::vector<art::Ptr<recob::Track>>& tracks,
     const art::FindManyP<anab::ParticleID>& trackPIDAssoc
-) const {
+){
 
     Chi2PIDInfo info;
 
@@ -1299,7 +1299,7 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
             fPfpTrackPhi.push_back(trackInfo.phi);
 
             // Chi2 PID
-            const Chi2PIDInfo chi2PIDInfo = GetChi2PIDInfo(tracks,trackPIDAssoc,);
+            const Chi2PIDInfo chi2PIDInfo = GetChi2PIDInfo(tracks,trackPIDAssoc);
             fPfpHasChi2PID.push_back(chi2PIDInfo.valid);
 
             for (int plane = 0; plane < 3; ++plane) {
