@@ -11,9 +11,9 @@
 
 # Define the relevant paths (CHANGE TO YOURS)
 INPUT_DIR="/data/sbnd/hyperons_antinumu"
-OUTPUT_DIR="/data/ooconnor/sbnd/hyperons/analyzer_output/filtered_hyperons/"
-WORK_DIR="$HOME/larsoft_dev/srcs/sbndcode/sbndcode/Hyperons"
-SETUP_LOCAL="$HOME/larsoft_dev/localProducts_larsoft_v10_21_02_prof_e26/setup"
+OUTPUT_DIR="/data/ooconnor/sbnd/hyperons/dev/analyzer/filtered_hyperons/"
+WORK_DIR="$HOME/software/larsoft_dev/srcs/sbndcode/sbndcode/Hyperons"
+SETUP_LOCAL="$HOME/software/larsoft_dev/localProducts_larsoft_v10_21_02_e26_prof/setup"
 CONTAINER="/cvmfs/singularity.opensciencegrid.org/fermilab/fnal-dev-sl7:latest"
 APPTAINER_BIN="/cvmfs/oasis.opensciencegrid.org/mis/apptainer/current/bin/apptainer"
 
@@ -44,12 +44,12 @@ $APPTAINER_BIN exec -B /cvmfs,/data,/home,/opt,/run/user,/etc/hostname,/etc/host
             echo \"Processing file index \$i: \$CURRENT_FILE\"
 
             # Store in temp file
-            TMP_DIR=$WORK_DIR/jobs/tmp_job_\${SLURM_ARRAY_TASK_ID}_\$i
+            TMP_DIR=$WORK_DIR/scratch/jobs/tmp_job_\${SLURM_ARRAY_TASK_ID}_\$i
             mkdir -p \$TMP_DIR
             cd \$TMP_DIR
 
             # Run lar
-            lar -c $WORK_DIR/run_analyzeEvents.fcl \
+            lar -c $WORK_DIR/analyzer/run_analyzeEvents.fcl \
                 -s \$CURRENT_FILE \
                 -T analyzer_output_\${i}_2026.root
 
@@ -62,7 +62,7 @@ $APPTAINER_BIN exec -B /cvmfs,/data,/home,/opt,/run/user,/etc/hostname,/etc/host
 
                 rm -f analyzer_output_\${i}_2026.root
 
-                lar -c $WORK_DIR/run_analyzeEvents.fcl \
+                lar -c $WORK_DIR/analyzer/run_analyzeEvents.fcl \
                 -s \$CURRENT_FILE \
                 -T analyzer_output_\${i}_2026.root
             fi
