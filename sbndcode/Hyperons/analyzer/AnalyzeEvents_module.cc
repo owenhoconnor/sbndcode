@@ -135,6 +135,23 @@ struct ShowerRecoInfo
     float dirZ = -9999.f;
 };
 
+struct Chi2PIDInfo {
+    bool valid = false;
+
+    std::array<bool, 3> validPlane = {false, false, false};
+    std::array<bool, 3> validPIDA = {false, false, false};
+
+    std::array<float, 3> chi2Proton = {-9999.f, -9999.f, -9999.f};
+    std::array<float, 3> chi2Muon   = {-9999.f, -9999.f, -9999.f};
+    std::array<float, 3> chi2Pion   = {-9999.f, -9999.f, -9999.f};
+    std::array<float, 3> chi2Kaon   = {-9999.f, -9999.f, -9999.f};
+
+    std::array<int, 3> chi2Ndf = {-1, -1, -1};
+
+    std::array<float, 3> pida = {-9999.f, -9999.f, -9999.f};
+    std::array<int, 3> pidaNdf = {-1, -1, -1};
+};
+
 
 TrackRecoInfo GetTrackRecoInfo(const std::vector<art::Ptr<recob::Track>>& tracks)
 {
@@ -209,6 +226,135 @@ ShowerRecoInfo GetShowerRecoInfo(const std::vector<art::Ptr<recob::Shower>>& sho
     info.dirX = dir.X();
     info.dirY = dir.Y();
     info.dirZ = dir.Z();
+
+    return info;
+}
+
+Chi2PIDInfo AnalyzeEvents::GetChi2PIDInfo(
+    const std::vector<art::Ptr<recob::Track>>& tracks,
+    const art::FindManyP<anab::ParticleID>& trackPIDAssoc
+) const {
+
+    Chi2PIDInfo info;
+
+    // Require a unique associated track
+    if (tracks.size() != 1) {
+        return info;
+    }
+
+    // Check that the PID association is valid
+    if (!trackPIDAssoc.isValid()) {
+        return info;
+    }
+
+    const auto& track = tracks.front();
+    const auto particleIDs = trackPIDAssoc.at(track.key());
+
+    // Count PID objects associated with each plane
+    std::array<int, 3> nPIDObjects = {0, 0, 0};
+
+    for (const auto& particleID : particleIDs) {
+
+        if (particleID.isNull()) {continue;}
+
+        const auto plane = particleID->PlaneID().Plane;
+        if (plane >= 3) {
+            continue;
+        }
+
+        ++nPIDObjects[plane];
+    }
+
+    // Extract PID information
+    for (const auto& particleID : particleIDs) {
+
+        if (particleID.isNull()) {
+            continue;
+        }
+
+        const auto plane = particleID->PlaneID().Plane;
+
+        if (plane >= 3) {
+            continue;
+        }
+
+        // Avoid ambiguous assignments to the same plane
+        if (nPIDObjects[plane] != 1) {
+            continue;
+        }
+
+        const auto& scores = particleID->ParticleIDAlgScores();
+
+        int nChi2Scores = 0;
+        int chi2Ndf = -1;
+        bool consistentNdf = true;
+
+        for (const auto& score : scores) {
+
+            // Reject invalid scores
+            if (!std::isfinite(score.fValue) ||
+                score.fValue < 0.f ||
+                score.fNdf <= 0) {
+                continue;
+            }
+
+            if (score.fAlgName == "Chi2") {
+
+                switch (score.fAssumedPdg) {
+
+                    case 2212:
+                        info.chi2Proton[plane] = score.fValue;
+                        break;
+
+                    case 13:
+                        info.chi2Muon[plane] = score.fValue;
+                        break;
+
+                    case 211:
+                        info.chi2Pion[plane] = score.fValue;
+                        break;
+
+                    case 321:
+                        info.chi2Kaon[plane] = score.fValue;
+                        break;
+
+                    default:
+                        continue;
+                }
+
+                ++nChi2Scores;
+
+                // Check that all hypotheses use the same Ndf
+                if (chi2Ndf == -1) {
+                    chi2Ndf = score.fNdf;
+                }
+                else if (chi2Ndf != score.fNdf) {
+                    consistentNdf = false;
+                }
+            }
+
+            else if (score.fAlgName == "PIDA_median") {
+
+                info.pida[plane] = score.fValue;
+                info.pidaNdf[plane] = score.fNdf;
+                info.validPIDA[plane] = true;
+            }
+        }
+
+        // Require a complete set of Chi2 hypotheses
+        info.validPlane[plane] =
+            nChi2Scores == 4 &&
+            consistentNdf &&
+            info.chi2Proton[plane] >= 0.f &&
+            info.chi2Muon[plane] >= 0.f &&
+            info.chi2Pion[plane] >= 0.f &&
+            info.chi2Kaon[plane] >= 0.f;
+
+        if (info.validPlane[plane]) {
+            info.chi2Ndf[plane] = chi2Ndf;
+            info.valid = true;
+        }
+    }
 
     return info;
 }
@@ -480,9 +626,21 @@ private:
 
   // Particle ID variables
 
-  std::vector<float> fPfpChi2Muon;
-  std::vector<float> fPfpChi2Pion;
-  std::vector<float> fPfpChi2Proton;
+  std::vector<int> fPfpHasChi2PID;
+
+  std::array<std::vector<int>, 3> fPfpHasChi2PIDPlane;
+  std::array<std::vector<int>, 3> fPfpHasPIDAPlane;
+  std::array<std::vector<float>, 3> fPfpChi2Proton;
+  std::array<std::vector<float>, 3> fPfpChi2Muon;
+  std::array<std::vector<float>, 3> fPfpChi2Pion;
+  std::array<std::vector<float>, 3> fPfpChi2Kaon;
+  std::array<std::vector<float>, 3> fPfpPIDA;
+  std::array<std::vector<int>, 3> fPfpChi2Ndf;
+  std::array<std::vector<int>, 3> fPfpPIDANdf;
+
+  //std::vector<float> fPfpChi2Muon;
+  //std::vector<float> fPfpChi2Pion;
+  //std::vector<float> fPfpChi2Proton;
 
   // Truth matching parameters
 
@@ -591,9 +749,6 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
     fPfpVertexX.clear();
     fPfpVertexY.clear();
     fPfpVertexZ.clear();
-  fPfpChi2Muon.clear();
-  fPfpChi2Pion.clear();
-  fPfpChi2Proton.clear();
   fPfpTrueTrackID.clear();
   fPfpTruePDG.clear();
   fPfpNHits.clear();
@@ -633,6 +788,18 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
  fPfpShowerDirX.clear();
  fPfpShowerDirY.clear();
  fPfpShowerDirZ.clear();
+ fPfpHasChi2PID.clear();
+ for (int plane = 0; plane < 3; ++plane) {
+    fPfpHasChi2PIDPlane[plane].clear();
+    fPfpHasPIDAPlane[plane].clear();
+    fPfpChi2Proton[plane].clear();
+    fPfpChi2Muon[plane].clear();
+    fPfpChi2Pion[plane].clear();
+    fPfpChi2Kaon[plane].clear();
+    fPfpChi2Ndf[plane].clear();
+    fPfpPIDA[plane].clear();
+    fPfpPIDANdf[plane].clear();
+ }
 
  fnuScore.clear();
  fNeutrinoNuScores.clear();
@@ -1131,12 +1298,31 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
             fPfpTrackTheta.push_back(trackInfo.theta);
             fPfpTrackPhi.push_back(trackInfo.phi);
 
+            // Chi2 PID
+            const Chi2PIDInfo chi2PIDInfo = GetChi2PIDInfo(tracks,trackPIDAssoc,);
+            fPfpHasChi2PID.push_back(chi2PIDInfo.valid);
+
+            for (int plane = 0; plane < 3; ++plane) {
+
+                fPfpHasChi2PIDPlane[plane].push_back(chi2PIDInfo.validPlane[plane]);
+                fPfpChi2Proton[plane].push_back(chi2PIDInfo.chi2Proton[plane]);
+                fPfpChi2Muon[plane].push_back(chi2PIDInfo.chi2Muon[plane]);
+                fPfpChi2Pion[plane].push_back(chi2PIDInfo.chi2Pion[plane]);
+                fPfpChi2Kaon[plane].push_back(chi2PIDInfo.chi2Kaon[plane]);
+                fPfpChi2Ndf[plane].push_back(chi2PIDInfo.chi2Ndf[plane]);
+
+                fPfpHasPIDAPlane[plane].push_back(chi2PIDInfo.validPIDA[plane]);
+                fPfpPIDA[plane].push_back(chi2PIDInfo.pida[plane]);
+                fPfpPIDANdf[plane].push_back(chi2PIDInfo.pidaNdf[plane]);
+            }
+
 
             // ------------------------------------------------
             // Temporary PID diagnostics
             // ------------------------------------------------
 
-            if (tracks.size() == 1 && trackPIDAssoc.isValid()) {
+
+           /* if (tracks.size() == 1 && trackPIDAssoc.isValid()) {
 
                 const auto& track = tracks.front();
                 if (track.id() == trackHandle.id()) {
@@ -1169,7 +1355,7 @@ void hyperon::AnalyzeEvents::analyze(art::Event const& evt)
                         }
                     }
                 }
-            }
+            } */
 
             // ------------------------------------------------
             // Shower interpretation
@@ -2374,6 +2560,24 @@ void hyperon::AnalyzeEvents::beginJob()
   fTree->Branch("trueBestRecoHasTrack", &fTrueBestRecoHasTrack);
   fTree->Branch("trueBestRecoHasShower", &fTrueBestRecoHasShower);
 
+  // Pfp PID
+
+  fTree->Branch("pfpHasChi2PID", &fPfpHasChi2PID);
+
+  for (int plane = 0; plane < 3; ++plane) {
+    const std::string suffix = "Plane" + std::to_string(plane);
+    fTree->Branch(("pfpHasChi2PID" + suffix).c_str(), &fPfpHasChi2PIDPlane[plane]);
+    fTree->Branch(("pfpHasPIDA" + suffix).c_str(),&fPfpHasPIDAPlane[plane]);
+    fTree->Branch(("pfpChi2Proton" + suffix).c_str(),&fPfpChi2Proton[plane]);
+    fTree->Branch(("pfpChi2Muon" + suffix).c_str(), &fPfpChi2Muon[plane]);
+    fTree->Branch(("pfpChi2Pion" + suffix).c_str(),&fPfpChi2Pion[plane]);
+    fTree->Branch(("pfpChi2Kaon" + suffix).c_str(),&fPfpChi2Kaon[plane]);
+    fTree->Branch(("pfpChi2Ndf" + suffix).c_str(),&fPfpChi2Ndf[plane]);
+    fTree->Branch(("pfpPIDA" + suffix).c_str(),&fPfpPIDA[plane]);
+    fTree->Branch(("pfpPIDANdf" + suffix).c_str(),&fPfpPIDANdf[plane]);
+  }
+
+  // Other / Depricated
   fTree->Branch("nuScores", &fnuScore);
   fTree->Branch("NeutrinoNuScores", &fNeutrinoNuScores);
 
