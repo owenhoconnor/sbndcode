@@ -57,7 +57,7 @@ void eventClassification::Loop()
 
    TChain *srChainHyperons = new TChain("ana/subRunTree");
    TChain *srChainProd = new TChain("ana/subRunTree");
-   srChainHyperons->Add("$SBND_DATA/hyperons/dev/analyzer/anaOut_hyperons.root");
+   srChainHyperons->Add("$SBND_DATA/hyperons/dev/analyzer/anaOut_hyp.root");
    srChainProd->Add("$SBND_DATA/hyperons/dev/analyzer/anaOut_prod.root");
 
    double potHyperons = 0;
@@ -278,6 +278,12 @@ void eventClassification::Loop()
    Long64_t nentries = fChain->GetEntries();
    std::cout<<"nentries ="<<nentries<<std::endl;
 
+   std::cout << "Input chain files:" << std::endl;
+   fChain->GetListOfFiles()->Print();
+   std::cout << "Total input entries: "<< fChain->GetEntries() << std::endl;
+   Long64_t nInputHyperonEvents = 0;
+   Long64_t nInputProdEvents = 0;
+
    Long64_t nbytes = 0, nb = 0;
    for (Long64_t jentry=0; jentry<nentries;jentry++) {
       Long64_t ientry = LoadTree(jentry);
@@ -288,6 +294,9 @@ void eventClassification::Loop()
       const int treeNumber = fChain->GetTreeNumber();
       const bool isHyperonSample = (treeNumber == 0);
       const bool isProdSample = (treeNumber == 1);
+
+      if (isHyperonSample) {++nInputHyperonEvents;}
+      if (isProdSample) {++nInputProdEvents;}
 
       // --------------------------------
       // Define and reset per event variables
@@ -582,7 +591,7 @@ void eventClassification::Loop()
                if (std::isfinite(correction) && correction >= 0.0) {
                   genieHypWeight = static_cast<float>(correction);
                   weightEvaluated = true;
-                  
+
                   ++nHypWeightApplied;
                   ++hypEligibleByPDG[weightHyperonPDG];
                   hypSumWeightsByPDG[weightHyperonPDG] += correction;
@@ -711,6 +720,13 @@ void eventClassification::Loop()
       // Count how many vertices are in the event (only for non cosmics for now)
 
    } // End of event loop
+
+   std::cout << "\n========== Input Chain Diagnostics ==========\n";
+std::cout << "Expected input entries: " << nentries << '\n';
+std::cout << "Hyperon input events: " << nInputHyperonEvents << '\n';
+std::cout << "Production input events: " << nInputProdEvents << '\n';
+std::cout << "Total processed: "
+          << nInputHyperonEvents + nInputProdEvents << '\n';
 
 
    sigFile->cd();
