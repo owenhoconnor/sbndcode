@@ -278,11 +278,19 @@ void eventClassification::Loop()
    Long64_t nentries = fChain->GetEntries();
    std::cout<<"nentries ="<<nentries<<std::endl;
 
-   std::cout << "Input chain files:" << std::endl;
-   fChain->GetListOfFiles()->Print();
+   TChain* inputChain = dynamic_cast<TChain*>(fChain);
+   if (inputChain) {
+      std::cout << "Input chain files:" << std::endl;
+      inputChain->GetListOfFiles()->Print();
+
+      std::cout << "Number of trees: "<< inputChain->GetNtrees() << std::endl;
+   }
+
    std::cout << "Total input entries: "<< fChain->GetEntries() << std::endl;
    Long64_t nInputHyperonEvents = 0;
    Long64_t nInputProdEvents = 0;
+
+
 
    Long64_t nbytes = 0, nb = 0;
    for (Long64_t jentry=0; jentry<nentries;jentry++) {
