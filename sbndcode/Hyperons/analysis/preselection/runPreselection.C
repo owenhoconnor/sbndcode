@@ -1,6 +1,7 @@
 #include "preselection.h"
 #include <TChain.h>
 #include <TSystem.h>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -8,16 +9,14 @@
 
 namespace {
 const char* sampleNames[kNSamples] = {"signal", "hyperon", "beam", "dirt", "cosmic"};
-const char* stageNames[kNStages] = {"initial", "reco_fv", "nu_score", "bcfm", "flash_time", "tracks", "showers"};
+const char* stageNames[kNStages] = {"initial", "reco_fv", "nu_score", "bcfm", "flash_time"};
 const char* reasonNames[kNInvalidReasons] = {
     "no_nu_slice", "missing_slice_vector", "slice_index_out_of_range",
     "nonfinite_reco_value", "invalid_weight"
 };
-
 void writeCount(std::ostream& out, const WeightedCount& c) {
     out << c.raw << ',' << c.sumW << ',' << c.sumW2;
 }
-
 std::ofstream openCSV(const std::string& filename) {
     std::ofstream out(filename);
     if (!out) throw std::runtime_error("Cannot write " + filename);
@@ -28,26 +27,29 @@ std::ofstream openCSV(const std::string& filename) {
 
 void runPreselection()
 {
-    TChain chain("tree");
-    chain.Add("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output.root");
-    if (chain.GetEntries() <= 0) {
-        std::cerr << "No input entries found.\n";
-        return;
-    }
+    const char* data = std::getenv("SBND_DATA");
+    if (!data || !*data) throw std::runtime_error("SBND_DATA is not set");
+    const std::string base = std::string(data) + "/hyperons/dev/preselection";
+    const std::string inputFilename = base + "/eventClassification_output.root";
+    const std::string outputFilename = base + "/preselection_output.root";
+    const std::string outputDir = base + "/csv";
 
+    TChain chain("tree");
+    if (chain.Add(inputFilename.c_str(), 0) != 1 || chain.GetEntries() <= 0 || chain.LoadTree(0) < 0) {
+        throw std::runtime_error("Cannot load input tree: " + inputFilename);
+    }
+    for (const char* name : {"eventWeight", "potWeight", "genieHypWeight", "sampleType", "nuSliceIdx",
+                             "sliceVtxX", "sliceVtxY", "sliceVtxZ", "sliceNuScore",
+                             "sliceBaryFlashScore", "sliceBaryFlashTime"}) {
+        if (!chain.GetBranch(name)) throw std::runtime_error(std::string("Missing required branch: ") + name);
+    }
+    std::cout << "Input: " << inputFilename << "\nEntries: " << chain.GetEntries() << '\n';
     PreselectionCuts cuts;
-    const std::string outputFilename = "/data/ooconnor/sbnd/hyperons/preselection_output/preselection_output.root";
     preselection selector(&chain);
     const PreselectionResults r = selector.Loop(cuts, outputFilename);
-
-    // Change this path if the ROOT scripts are run outside the presentations repo.
-    const std::string outputDir = "/data/ooconnor/sbnd/hyperons/preselection_output/csv";
-    if (gSystem->mkdir(outputDir.c_str(), true) != 0 &&
-        gSystem->AccessPathName(outputDir.c_str())) {
+    if (gSystem->mkdir(outputDir.c_str(), true) != 0 && gSystem->AccessPathName(outputDir.c_str())) {
         throw std::runtime_error("Could not create output directory: " + outputDir);
     }
-
-    // One row per stage/sample, with exact cuts and their parameters in metadata.
     {
         auto out = openCSV(outputDir + "/preselection_cumulative.csv");
         out << "stage,sample,raw,sumW,sumW2,efficiency,purity\n";
@@ -75,12 +77,11 @@ void runPreselection()
     }
     {
         auto out = openCSV(outputDir + "/preselection_patterns.csv");
-        out << "pattern,pass_reco_fv,pass_nu_score,pass_bcfm,pass_flash_time,pass_tracks,pass_showers,sample,raw,sumW,sumW2\n";
+        out << "pattern,pass_reco_fv,pass_nu_score,pass_bcfm,pass_flash_time,sample,raw,sumW,sumW2\n";
         for (int p = 0; p < kNCutPatterns; ++p) {
             for (int c = 0; c < kNSamples; ++c) {
                 out << p;
-                for (int bit = 0; bit < kNPhysicsCuts; ++bit)
-                    out << ',' << ((p >> bit) & 1);
+                for (int bit = 0; bit < kNPhysicsCuts; ++bit) out << ',' << ((p >> bit) & 1);
                 out << ',' << sampleNames[c] << ',';
                 writeCount(out, r.cutPatterns[p][c]);
                 out << '\n';
@@ -97,7 +98,6 @@ void runPreselection()
                 out << '\n';
             }
         }
-        // These are totals rather than per-category entries; weight is undefined.
         out << "invalid_sample_type,all," << r.invalidSampleType << ",,\n";
         out << "invalid_weight_all,all," << r.invalidWeight << ",,\n";
         out << "invalid_slice_unique,all," << r.invalidSlice << ",,\n";
@@ -114,13 +114,12 @@ void runPreselection()
             << "reco_vtx_z_max," << cuts.recoVtxZMax << '\n'
             << "nu_score_min_exclusive," << cuts.nuScore.value << '\n'
             << "bcfm_min_exclusive," << cuts.bcfm.value << '\n'
-            << "n_tracks_exact," << cuts.nTracks << '\n'
-            << "n_showers_exact," << cuts.nShowers << '\n'
             << "dent_applied,false\n"
             << "flash_time_applied,true\n"
-            << "flash_time_min_inclusive,0.18\n"
-            << "flash_time_max_inclusive,1.73\n"
-            << "weight_definition,eventWeight_POT_scale_only\n"
+            << "flash_time_min_inclusive," << cuts.flashTimeMin << '\n'
+            << "flash_time_max_inclusive," << cuts.flashTimeMax << '\n'
+            << "multiplicity_cuts_applied,false\n"
+            << "weight_definition,eventWeight=potWeight*genieHypWeight\n"
             << "sample_type_0,signal\n"
             << "sample_type_1,hyperon\n"
             << "sample_type_2,beam\n"
@@ -129,27 +128,17 @@ void runPreselection()
             << "pattern_bit_0,reco_fv\n"
             << "pattern_bit_1,nu_score\n"
             << "pattern_bit_2,bcfm\n"
-            << "pattern_bit_3,flash_time\n"
-            << "pattern_bit_4,tracks\n"
-            << "pattern_bit_5,showers\n";
+            << "pattern_bit_3,flash_time\n";
     }
-    // Compatibility with the existing presentations Python script: wide-format
-    // CSV with one row per cumulative stage and expected weighted yields.
     {
         auto out = openCSV(outputDir + "/preselection.csv");
         out << "cut,signal,hyperon,beam,dirt,cosmic\n";
         for (int s = 0; s < kNStages; ++s) {
-            out << stageNames[s] << ','
-                << r.cutflow[s][kSignal].sumW << ','
-                << r.cutflow[s][kHyperon].sumW << ','
-                << r.cutflow[s][kBeam].sumW << ','
-                << r.cutflow[s][kDirt].sumW << ','
-                << r.cutflow[s][kCosmic].sumW << '\n';
+            out << stageNames[s] << ',' << r.cutflow[s][kSignal].sumW << ','
+                << r.cutflow[s][kHyperon].sumW << ',' << r.cutflow[s][kBeam].sumW << ','
+                << r.cutflow[s][kDirt].sumW << ',' << r.cutflow[s][kCosmic].sumW << '\n';
         }
     }
-
-    std::cout << "\nFinal efficiency=" << r.efficiency()
-              << " purity=" << r.purity()
-              << " eff*pur=" << r.effPur()
-              << "\nWrote CSV outputs to " << outputDir << "/\n";
+    std::cout << "\nFinal efficiency=" << r.efficiency() << " purity=" << r.purity()
+              << " eff*pur=" << r.effPur() << "\nWrote CSV outputs to " << outputDir << "/\n";
 }

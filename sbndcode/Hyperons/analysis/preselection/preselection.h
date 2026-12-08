@@ -17,9 +17,13 @@
 #include <string>
 #include <array>
 #include <cstddef>
+#include <stdexcept>
+
+using std::vector;
+using std::string;
 
 constexpr int kNSamples = 5;
-constexpr int kNStages = 7;
+constexpr int kNStages = 5;
 
 enum SampleCategory {
     kSignal = 0,
@@ -35,9 +39,7 @@ enum SelectionStage {
     kRecoFV = 1,
     kNuScore = 2,
     kBCFM = 3,
-    kFlashTime = 4,
-    kTracks = 5,
-    kShowers = 6
+    kFlashTime = 4
 };
 
 struct WeightedCount {
@@ -52,7 +54,7 @@ struct WeightedCount {
     }
 };
 
-// Five actual selection requirements; kInitial is not a cut.
+// Four actual preselection requirements; kInitial is not a cut.
 constexpr int kNPhysicsCuts = kNStages - 1;
 constexpr int kNCutPatterns = 1 << kNPhysicsCuts;
 
@@ -73,8 +75,8 @@ struct PreselectionResults {
     std::array<std::array<WeightedCount, kNSamples>, kNStages> independentPass{};
     std::array<std::array<WeightedCount, kNSamples>, kNStages> independentFail{};
 
-    // Pattern bits 0..4 correspond to RecoFV, nuScore, BCFM, tracks, showers.
-    // Populated only for entries for which all five cuts can be evaluated.
+    // Pattern bits 0..3 correspond to RecoFV, nuScore, BCFM, FlashTime.
+    // Populated only for entries for which all four cuts can be evaluated.
     std::array<std::array<WeightedCount, kNSamples>, kNCutPatterns> cutPatterns{};
 
     // Invalid reasons can overlap. Counts are raw and weighted where possible.
@@ -85,13 +87,13 @@ struct PreselectionResults {
     long long invalidWeight = 0; // Includes entries with invalid sampleType.
     long long validSlice = 0;    // Classified, finite nonnegative weight and evaluable slice.
 
-    double efficiency(SelectionStage stage = kShowers) const {
+    double efficiency(SelectionStage stage = kFlashTime) const {
         const auto& initial = cutflow[kInitial][kSignal];
         const auto& selected = cutflow[stage][kSignal];
         return initial.sumW > 0.0 ? selected.sumW / initial.sumW : 0.0;
     }
 
-    double purity(SelectionStage stage = kShowers) const {
+    double purity(SelectionStage stage = kFlashTime) const {
         double total = 0.0;
         for (const auto& sample : cutflow[stage]) total += sample.sumW;
         return total > 0.0 ? cutflow[stage][kSignal].sumW / total : 0.0;
@@ -125,11 +127,8 @@ struct PreselectionCuts {
    // Cosmic rejection
    Cut nuScore = {"NuScore", 0, 1.0, 0.48, 100};
    Cut bcfm = {"BCFM", 0, 1.0, 0.04, 100};
-   Cut flashTime = {"FlashTime", 0, 1.0, 0.5, 100};
-
-   // Final state (recoed) topology
-   int nTracks = 3;
-   int nShowers = 1;
+   double flashTimeMin = 0.18;
+   double flashTimeMax = 1.73;
 };
 
 class preselection {
@@ -278,6 +277,8 @@ public :
    vector<int>     *trueBestRecoHasShower;
    vector<float>   *nuScores;
    vector<float>   *NeutrinoNuScores;
+   Float_t         potWeight;
+   Float_t         genieHypWeight;
    Float_t         eventWeight;
    Int_t           sampleType;
    Int_t           chosenTruthIdx;
@@ -424,6 +425,8 @@ public :
    TBranch        *b_trueBestRecoHasShower;   ///<!
    TBranch        *b_nuScores;   ///<!
    TBranch        *b_NeutrinoNuScores;   ///<!
+   TBranch        *b_potWeight;
+   TBranch        *b_genieHypWeight;
    TBranch        *b_eventWeight;   ///<!
    TBranch        *b_sampleType;   ///<!
    TBranch        *b_chosenTruthIdx;   ///<!
@@ -443,26 +446,12 @@ public :
 };
 
 #ifdef preselection_cxx
-preselection::preselection(TTree *tree) : fChain(0) 
+preselection::preselection(TTree *tree) : fChain(nullptr)
 {
-// if parameter tree is not specified (or zero), connect the file
-// used to generate this class and read the Tree.
-   if (tree == 0) {
-      TFile *f = (TFile*)gROOT->GetListOfFiles()->FindObject("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output.root");
-      if (!f || !f->IsOpen()) {
-         f = new TFile("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output.root");
-      }
-      f->GetObject("tree",tree);
-
-   }
    Init(tree);
 }
 
-preselection::~preselection()
-{
-   if (!fChain) return;
-   delete fChain->GetCurrentFile();
-}
+preselection::~preselection() = default;
 
 Int_t preselection::GetEntry(Long64_t entry)
 {
@@ -770,6 +759,8 @@ void preselection::Init(TTree *tree)
    fChain->SetBranchAddress("trueBestRecoHasShower", &trueBestRecoHasShower, &b_trueBestRecoHasShower);
    fChain->SetBranchAddress("nuScores", &nuScores, &b_nuScores);
    fChain->SetBranchAddress("NeutrinoNuScores", &NeutrinoNuScores, &b_NeutrinoNuScores);
+   fChain->SetBranchAddress("potWeight", &potWeight, &b_potWeight);
+   fChain->SetBranchAddress("genieHypWeight", &genieHypWeight, &b_genieHypWeight);
    fChain->SetBranchAddress("eventWeight", &eventWeight, &b_eventWeight);
    fChain->SetBranchAddress("sampleType", &sampleType, &b_sampleType);
    fChain->SetBranchAddress("chosenTruthIdx", &chosenTruthIdx, &b_chosenTruthIdx);
