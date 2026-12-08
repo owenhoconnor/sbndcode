@@ -29,10 +29,10 @@ void runPreselection()
 {
     const char* data = std::getenv("SBND_DATA");
     if (!data || !*data) throw std::runtime_error("SBND_DATA is not set");
-    const std::string base = std::string(data) + "/hyperons/dev/preselection";
-    const std::string inputFilename = base + "/eventClassification_output.root";
-    const std::string outputFilename = base + "/preselection_output.root";
-    const std::string outputDir = base + "/csv";
+    const std::string base = std::string(data) + "/hyperons/dev";
+    const std::string inputFilename = base + "/event_classification/eventClassification_output.root";
+    const std::string outputFilename = base + "/preselection/preselection_output.root";
+    const std::string outputDir = base + "/preselection/csv";
 
     TChain chain("tree");
     if (chain.Add(inputFilename.c_str(), 0) != 1 || chain.GetEntries() <= 0 || chain.LoadTree(0) < 0) {

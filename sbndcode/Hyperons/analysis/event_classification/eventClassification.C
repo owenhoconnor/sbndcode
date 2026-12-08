@@ -540,13 +540,9 @@ void eventClassification::Loop()
           static_cast<size_t>(chosenTruthIdx) < trueNuPDG->size() &&
           static_cast<size_t>(chosenTruthIdx) < trueCCNC->size() &&
           static_cast<size_t>(chosenTruthIdx) < trueIntMode->size();
-      const bool isCCQE = validInteraction &&
-          trueCCNC->at(chosenTruthIdx) == 0 &&
-          trueIntMode->at(chosenTruthIdx) == 0;
-      const bool oldSignal = isInTrueFV && hasPrimarySigma0 &&
-          hasPrimaryMuPlus && hasCorrectSigmaDecay && hasCorrectLambdaDecay && !isCosmic;
-      const bool isSignal = oldSignal && isCCQE &&
-          trueNuPDG->at(chosenTruthIdx) == -14 && !hasPrimaryKaonOrPi0;
+      const bool isCCQE = validInteraction && trueCCNC->at(chosenTruthIdx) == 0 && trueIntMode->at(chosenTruthIdx) == 0;
+      const bool oldSignal = isInTrueFV && hasPrimarySigma0 && hasPrimaryMuPlus && hasCorrectSigmaDecay && hasCorrectLambdaDecay && !isCosmic;
+      const bool isSignal = oldSignal && isCCQE && trueNuPDG->at(chosenTruthIdx) == -14 && !hasPrimaryKaonOrPi0;
       if (oldSignal && !isSignal) ++nSignalRejectedByDefinition;
 
       // ------------------------------------------------------------
