@@ -3,10 +3,11 @@
 #include <TH2.h>
 #include <TStyle.h>
 #include <TCanvas.h>
-#include "/data/sbnd/genie_hyp_weights/GenieHypXsecWeight.h"
+#include "$SBND_DATA/hyperons/genie_hyp_weights/GenieHypXsecWeight.h"
 #include <cmath>
 #include <limits>
 #include <map>
+#include <iomanip>
 #include <stdexcept>
 
 enum eventType {
@@ -54,8 +55,8 @@ void eventClassification::Loop()
 
    TChain *srChainHyperons = new TChain("ana/subRunTree");
    TChain *srChainProd = new TChain("ana/subRunTree");
-   srChainHyperons->Add("/data/ooconnor/sbnd/hyperons/analyzer_output/merged_anaOut_hyperons.root");
-   srChainProd->Add("/data/ooconnor/sbnd/hyperons/analyzer_output/merged_anaOut_2026.root");
+   srChainHyperons->Add("$SBND_DATA/hyperons/dev/analyzer/anaOut_hyperons.root");
+   srChainProd->Add("$SBND_DATA/hyperons/dev/analyzer/anaOut_prod.root");
 
    double potHyperons = 0;
    double potProd = 0;
@@ -77,6 +78,11 @@ void eventClassification::Loop()
       totPotProd += potProd;
    }
 
+   if (!std::isfinite(totPotHyperons) || totPotHyperons <= 0 ||
+       !std::isfinite(totPotProd) || totPotProd <= 0) {
+      throw std::runtime_error("Invalid sample POT");
+   }
+
    double potSBND = 1.0e21;
    double hyperonPotFactor = potSBND/totPotHyperons;
    double prodPotFactor = potSBND/totPotProd;
@@ -91,8 +97,8 @@ void eventClassification::Loop()
 
    GenieHypXsecWeight::Weights W;
 
-   if (!W.load("/data/sbnd/genie_hyp_weights/hyp_xsec_weights_mu.root",
-      "/data/sbnd/genie_hyp_weights/hyp_xsec_weights_e.root"
+   if (!W.load("$SBND_DATA/hyperons/genie_hyp_weights/hyp_xsec_weights_mu.root",
+      "$SBND_DATA/hyperons/genie_hyp_weights/hyp_xsec_weights_e.root"
    ))
    {
       throw std::runtime_error("Failed to load GENIE hyperon weight tables");
@@ -100,7 +106,7 @@ void eventClassification::Loop()
 
    // Output file creation
 
-   TFile *sigFile = TFile::Open("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output_sig.root", "RECREATE");
+   TFile *sigFile = TFile::Open("$SBND_DATA/hyperons/dev/preselection/eventClassification_output_sig.root", "RECREATE");
 
    if (!sigFile || sigFile->IsZombie()){
 	   std::cerr<<"Could not open file!"<<std::endl;
@@ -112,7 +118,7 @@ void eventClassification::Loop()
    signalTree->SetName("tree");
    signalTree->SetDirectory(sigFile);
 
-   TFile *bkgFile = TFile::Open("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output_bkg.root", "RECREATE");
+   TFile *bkgFile = TFile::Open("$SBND_DATA/hyperons/dev/preselection/eventClassification_output_bkg.root", "RECREATE");
 
    if (!bkgFile || bkgFile->IsZombie()){
 	   std::cerr<<"Could not open file!"<<std::endl;
@@ -124,7 +130,7 @@ void eventClassification::Loop()
    bkgTree->SetName("tree");
    bkgTree->SetDirectory(bkgFile);
 
-   TFile *cosmicFile = TFile::Open("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output_cosmic.root", "RECREATE");
+   TFile *cosmicFile = TFile::Open("$SBND_DATA/hyperons/dev/preselection/eventClassification_output_cosmic.root", "RECREATE");
 
    if (!cosmicFile || cosmicFile->IsZombie()){
 	   std::cerr<<"Could not open file!"<<std::endl;
@@ -136,7 +142,7 @@ void eventClassification::Loop()
    cosmicTree->SetName("tree");
    cosmicTree->SetDirectory(cosmicFile);
 
-   TFile* outFile = TFile::Open("/data/ooconnor/sbnd/hyperons/preselection_output/eventClassification_output.root", "RECREATE");
+   TFile* outFile = TFile::Open("$SBND_DATA/hyperons/dev/preselection/eventClassification_output.root", "RECREATE");
    if (!outFile || outFile->IsZombie()){
       std::cerr<<"Could not open file!"<<std::endl;
       return;
@@ -200,15 +206,15 @@ void eventClassification::Loop()
    // Closest-vertex distance is local to each event (see below).
    int nSignalHyp = 0;
    int nSignalProd = 0;
-   float nSignal = 0.0;
+   double nSignal = 0.0;
    int nHyperonRaw = 0;
-   float nHyperon = 0.0;
+   double nHyperon = 0.0;
    int nBkgRaw = 0;
-   float nBkg = 0.0;
+   double nBkg = 0.0;
    int nDirtHyp = 0; // separate dirt samples as they are from different POT and will need to be scaled differently
    int nDirtProd = 0;
-   float nDirt = 0.0;
-   float nCosmic = 0.0;
+   double nDirt = 0.0;
+   double nCosmic = 0.0;
    int nCosmicInTrueFV = 0;
    float nSignalInDentTrueFV = 0;
    int nSignalHypInDentTrueFV = 0;
@@ -217,16 +223,16 @@ void eventClassification::Loop()
    int nBkgInDentTrueFVRaw = 0;
    float nBkgInDentTrueFV = 0;
    float nCosmicInDentTrueFV = 0;
-   float nInRecoFVSig = 0.0;
-   float nInRecoFVHyperon = 0.0;
-   float nInRecoFVBkg = 0.0;
-   float nInRecoFVDirt = 0.0;
-   float nInRecoFVCosmic = 0.0;
-   float nGoodTopoSig = 0.0;
-   float nGoodTopoHyperon = 0.0;
-   float nGoodTopoBkg = 0.0;
-   float nGoodTopoDirt = 0.0;
-   float nGoodTopoCosmic = 0.0;
+   double nInRecoFVSig = 0.0;
+   double nInRecoFVHyperon = 0.0;
+   double nInRecoFVBkg = 0.0;
+   double nInRecoFVDirt = 0.0;
+   double nInRecoFVCosmic = 0.0;
+   double nGoodTopoSig = 0.0;
+   double nGoodTopoHyperon = 0.0;
+   double nGoodTopoBkg = 0.0;
+   double nGoodTopoDirt = 0.0;
+   double nGoodTopoCosmic = 0.0;
 
    // GENIE hyperon-QE reweighting diagnostics (unweighted event counts).
    std::map<int, long long> hypEligibleByPDG;
@@ -236,6 +242,15 @@ void eventClassification::Loop()
    long long nHypWeightMultiplePrimaries = 0;
    long long nHypWeightApplied = 0;
    long long nHypWeightUnit = 0;
+
+   double sumPotWeights[5] = {};
+   double sumCorrectedWeights[5] = {};
+   long long rawCategoryCounts[5] = {};
+   long long zeroTruth[2][2] = {}; // sample (hyperon, production), cosmic flag
+   long long nSignalWithoutEvaluatedWeight = 0;
+   long long nSignalRejectedByDefinition = 0;
+   long long nSignalProdExcluded = 0;
+   long long nHypWeightNotEvaluated = 0;
 
    int nBeamOrigin = 0;
    int nBeamOriginBkg = 0;
@@ -330,6 +345,11 @@ void eventClassification::Loop()
       isCosmic = true;
    }
 
+   // Count zero-neutrino-truth events before any truth-dependent early exit.
+   if (trueNuVtxX->empty()) {
+      ++zeroTruth[isHyperonSample ? 0 : 1][isCosmic ? 1 : 0];
+   }
+
    // --------------------
    // Pileup % Calculation
    // --------------------
@@ -420,6 +440,7 @@ void eventClassification::Loop()
       int sigmaTrackID = -1;
       bool hasPrimarySigma0 = false;
       bool hasPrimaryMuPlus = false;
+      bool hasPrimaryKaonOrPi0 = false;
       for (int i = 0; i < truePDG->size(); i++){
 
          // skip if the particle is not a primary particle
@@ -427,6 +448,12 @@ void eventClassification::Loop()
          if(trueGeneration->at(i) != 0){continue;}
 
          if (trueMCTruthIndex->at(i) != chosenTruthIdx){continue;}
+
+         const int absPDG = std::abs(truePDG->at(i));
+         if (absPDG == 111 || absPDG == 321 || absPDG == 311 ||
+             absPDG == 310 || absPDG == 130) {
+            hasPrimaryKaonOrPi0 = true;
+         }
 
          if(truePDG->at(i) == 3212){
             hasPrimarySigma0 = true;
@@ -485,7 +512,19 @@ void eventClassification::Loop()
       // Signal definition
       bool hasCorrectSigmaDecay = hasSigmaLambda && hasSigmaGamma;
       bool hasCorrectLambdaDecay = hasLambdaProton && hasLambdaPionMinus;
-      bool isSignal = isInTrueFV && hasPrimarySigma0 && hasPrimaryMuPlus && hasCorrectSigmaDecay && hasCorrectLambdaDecay && !isCosmic;
+      const bool validInteraction =
+          chosenTruthIdx >= 0 && trueNuPDG && trueCCNC && trueIntMode &&
+          static_cast<size_t>(chosenTruthIdx) < trueNuPDG->size() &&
+          static_cast<size_t>(chosenTruthIdx) < trueCCNC->size() &&
+          static_cast<size_t>(chosenTruthIdx) < trueIntMode->size();
+      const bool isCCQE = validInteraction &&
+          trueCCNC->at(chosenTruthIdx) == 0 &&
+          trueIntMode->at(chosenTruthIdx) == 0;
+      const bool oldSignal = isInTrueFV && hasPrimarySigma0 &&
+          hasPrimaryMuPlus && hasCorrectSigmaDecay && hasCorrectLambdaDecay && !isCosmic;
+      const bool isSignal = oldSignal && isCCQE &&
+          trueNuPDG->at(chosenTruthIdx) == -14 && !hasPrimaryKaonOrPi0;
+      if (oldSignal && !isSignal) ++nSignalRejectedByDefinition;
 
       // ------------------------------------------------------------
       // GENIE QEL-CC-LAMBDA cross-section correction.
@@ -493,6 +532,7 @@ void eventClassification::Loop()
       // With no GTruth::fHitNucP4 branch, E_rest ~= E_nu (nucleon at rest).
       // This is a differential xsec weight, NOT a POT scale factor.
       // ------------------------------------------------------------
+      bool weightEvaluated = false;
       int weightHyperonPDG = 0;
       int nPrimaryWeightHyperons = 0;
       const bool validTruthKinematics =
@@ -504,7 +544,8 @@ void eventClassification::Loop()
           trueQSqr && chosenTruthIdx < static_cast<int>(trueQSqr->size());
 
       if (validTruthKinematics && !isCosmic &&
-          trueNuPDG->at(chosenTruthIdx) < 0 &&
+          (trueNuPDG->at(chosenTruthIdx) == -14 ||
+           trueNuPDG->at(chosenTruthIdx) == -12) &&
           trueCCNC->at(chosenTruthIdx) == 0 &&
           trueIntMode->at(chosenTruthIdx) == 0 &&
           truePDG && trueGeneration && trueMCTruthIndex &&
@@ -546,6 +587,7 @@ void eventClassification::Loop()
          }
       }
       if (genieHypWeight == 1.0f) ++nHypWeightUnit;
+      if (!weightEvaluated) ++nHypWeightNotEvaluated;
 
       // Assign the POT factor according to the *input sample*, not
       // the reconstructed category (important for dirt and cosmics).
@@ -592,6 +634,7 @@ void eventClassification::Loop()
          nDirt += eventWeight; // add to total dirt count, scaled to 1e21 POT
       }
       else if (isProdSample && isSignal){ // Signal in beam background sample (very rare)
+         ++nSignalProdExcluded;
          continue; // exclude from analysis
        /* sampleType = Signal;
         nSignalProd++;
@@ -621,7 +664,15 @@ void eventClassification::Loop()
       }
       else {continue;} 
 
-      if(sampleType >= 0){outTree->Fill();} // exclude non classified events
+      if (sampleType >= 0 && sampleType < 5) {
+         ++rawCategoryCounts[sampleType];
+         sumPotWeights[sampleType] += potWeight;
+         sumCorrectedWeights[sampleType] += eventWeight;
+         if (sampleType == Signal && !weightEvaluated) {
+            ++nSignalWithoutEvaluatedWeight;
+         }
+         outTree->Fill();
+      }
 
       // Reco FV
       if (std::abs(recoVtxX) < 180 && std::abs(recoVtxY) < 180 && recoVtxZ < 450 && recoVtxZ > 10){
@@ -714,7 +765,8 @@ void eventClassification::Loop()
    std::cout << "================ GENIE Hyperon QE Weights ================" << std::endl;
    std::cout << "Weight prescription: E_rest = E_nu (nucleon-at-rest approximation)" << std::endl;
    std::cout << "Events with an evaluated eligible weight: " << nHypWeightApplied << std::endl;
-   std::cout << "Events with unit weight: " << nHypWeightUnit << std::endl;
+   std::cout << "Events without evaluated weight: " << nHypWeightNotEvaluated << std::endl;
+   std::cout << "Events with numerical unit weight (includes evaluated weights): " << nHypWeightUnit << std::endl;
    std::cout << "Events with ambiguous primary hyperons: " << nHypWeightMultiplePrimaries << std::endl;
    std::cout << "Eligible events with invalid weight inputs: " << nHypWeightInvalidInputs << std::endl;
    for (const auto& item : hypEligibleByPDG) {
@@ -728,6 +780,34 @@ void eventClassification::Loop()
    for (const auto& item : hypPrimaryStatusCodes)
       std::cout << "  status " << item.first << ": " << item.second << std::endl;
    std::cout << "===========================================================" << std::endl;
+   std::cout << "\n========== GENIE correction impact (written events) ==========\n";
+   const char* categoryNames[5] = {"Signal", "Hyperon", "Beam", "Dirt", "Cosmic"};
+   std::cout << std::left << std::setw(12) << "Category"
+             << std::setw(12) << "Raw" << std::setw(18) << "Uncorrected"
+             << std::setw(18) << "Corrected" << "Ratio\n";
+   for (int i = 0; i < 5; ++i) {
+      std::cout << std::left << std::setw(12) << categoryNames[i]
+                << std::setw(12) << rawCategoryCounts[i]
+                << std::setw(18) << sumPotWeights[i]
+                << std::setw(18) << sumCorrectedWeights[i];
+      if (sumPotWeights[i] > 0.0) {
+         std::cout << sumCorrectedWeights[i] / sumPotWeights[i];
+      } else {
+         std::cout << "N/A";
+      }
+      std::cout << '\n';
+   }
+   std::cout << "Written signal without evaluated weight: " << nSignalWithoutEvaluatedWeight << '\n'
+             << "Old signal candidates rejected by new definition: " << nSignalRejectedByDefinition << '\n'
+             << "Production signal excluded: " << nSignalProdExcluded << '\n';
+   std::cout << "\n========== Zero neutrino MCTruth (events with valid slice) ==========\n";
+   for (int i = 0; i < 2; ++i) {
+      std::cout << (i == 0 ? "Hyperon sample" : "Production sample")
+                << ": non-cosmic slice = " << zeroTruth[i][0]
+                << ", cosmic slice = " << zeroTruth[i][1] << '\n';
+   }
+   std::cout << "These events remain excluded from output.\n";
+   std::cout << std::right;
    std::cout<<"========================== POT Info ======================================"<<std::endl;
    std::cout<<"Total POT in Hyperon files = "<<totPotHyperons<<std::endl;
    std::cout<<"Total POT in Production files = "<<totPotProd<<std::endl;
