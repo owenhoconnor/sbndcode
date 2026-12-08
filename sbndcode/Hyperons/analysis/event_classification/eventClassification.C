@@ -3,7 +3,9 @@
 #include <TH2.h>
 #include <TStyle.h>
 #include <TCanvas.h>
-#include "$SBND_DATA/hyperons/genie_hyp_weights/GenieHypXsecWeight.h"
+#include "GenieHypXsecWeight.h"
+#include <string>
+#include <cstdlib>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -95,12 +97,16 @@ void eventClassification::Loop()
 
    // GENIE Hyperon Correction Weights
 
+   const char* sbndData = std::getenv("SBND_DATA");
+   if (!sbndData || !*sbndData) {throw std::runtime_error("SBND_DATA is not set");}
+
+   const std::string weightDir = std::string(sbndData) + "/hyperons/genie_hyp_weights/";
+   const std::string muWeightFile = weightDir + "hyp_xsec_weights_mu.root";
+   const std::string eWeightFile = weightDir + "hyp_xsec_weights_e.root";
+
    GenieHypXsecWeight::Weights W;
 
-   if (!W.load("$SBND_DATA/hyperons/genie_hyp_weights/hyp_xsec_weights_mu.root",
-      "$SBND_DATA/hyperons/genie_hyp_weights/hyp_xsec_weights_e.root"
-   ))
-   {
+   if (!W.load(muWeightFile.c_str(), eWeightFile.c_str()) || !W.haveE) {
       throw std::runtime_error("Failed to load GENIE hyperon weight tables");
    }
 
@@ -575,6 +581,8 @@ void eventClassification::Loop()
                    trueNuPDG->at(chosenTruthIdx), weightHyperonPDG, Enu, Q2);
                if (std::isfinite(correction) && correction >= 0.0) {
                   genieHypWeight = static_cast<float>(correction);
+                  weightEvaluated = true;
+                  
                   ++nHypWeightApplied;
                   ++hypEligibleByPDG[weightHyperonPDG];
                   hypSumWeightsByPDG[weightHyperonPDG] += correction;
