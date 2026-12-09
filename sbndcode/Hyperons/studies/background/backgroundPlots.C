@@ -1238,6 +1238,10 @@ void backgroundPlots::Loop()
         
         hsNuScoreByCat.at(iCat) = new THStack(Form("hsNuScore_%d", iCat), "NuScore"); //use Form()
         legNuScoreByCat.at(iCat) = new TLegend(0.75, 0.65, 0.95, 0.90);
+        hsTrackMultiplicityByCat.at(iCat) = new THStack(Form("hsTrackMultiplicity_%d", iCat), "Track Multiplicity");
+        legTrackMultiplicityByCat.at(iCat) = new TLegend(0.75, 0.65, 0.95, 0.90);
+        hsShowerMultiplicityByCat.at(iCat) = new THStack(Form("hsShowerMultiplicity_%d", iCat), "Shower Multiplicity");
+        legShowerMultiplicityByCat.at(iCat) = new TLegend(0.75, 0.65, 0.95, 0.90);
         if(iCat == 1){
             for (int i = 0; i < 2; ++i){ // signal + othre hyperons
                 hNuScoreByType.at(i)->SetFillColorAlpha(sampleTypeColors.at(i), 0.75);
