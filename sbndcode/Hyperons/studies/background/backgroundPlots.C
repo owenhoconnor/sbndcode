@@ -629,7 +629,7 @@ void backgroundPlots::Loop()
 
 
     // ------------------------------------------------------------------------
-    // Barycenter Flash Match Score && PFP/Track/Showers Multiplicity
+    // Barycenter Flash Matching && PFP/Track/Showers Multiplicity
     // ------------------------------------------------------------------------
 
     std::array<TH1F*, 5> hFlashMatchScoreByType;
@@ -637,6 +637,7 @@ void backgroundPlots::Loop()
     std::array<TH1F*, 5> hPFPMultiplicityByType;
     std::array<TH1F*, 5> hTrackMultiplicityByType;
     std::array<TH1F*, 5> hShowerMultiplicityByType;
+    std::array<TH2F*, 2> hTrackVsShowerMultiplicityByType; // signal v combined bkg
 
     for (int i = 0; i < 5; ++i){
         hFlashMatchScoreByType.at(i) = new TH1F(Form("hFlashMatchScoreByType_%d", i), "", 100, 0.0, 0.2);
@@ -653,6 +654,14 @@ void backgroundPlots::Loop()
 
         hShowerMultiplicityByType.at(i) = new TH1F(Form("hShowerMultiplicityByType_%d", i), "", 20, -0.5, 19.5);
         hShowerMultiplicityByType.at(i)->SetDirectory(nullptr);
+    }
+
+    // ------------------------------------------------------------------------
+    // Track multiplicity vs shower multiplicity 2D histogram (signal v combined bkg)
+    // ------------------------------------------------------------------------
+    for (int i = 0; i < 2; ++i){
+        hTrackVsShowerMultiplicityByType.at(i) = new TH2F(Form("hTrackVsShowerMultiplicityByType_%d", i), "", 20, -0.5, 19.5, 20, -0.5, 19.5);
+        hTrackVsShowerMultiplicityByType.at(i)->SetDirectory(nullptr);
     }
 
 
@@ -1074,6 +1083,11 @@ void backgroundPlots::Loop()
         hTrueModeByType.at(sampleType)->Fill(intMode);
         hCCNCByType.at(sampleType)->Fill(ccnc);
 
+        // ----------------------------------------------------------------
+        // Track multiplicity vs shower multiplicity 2D histogram
+        // ----------------------------------------------------------------
+        //hTrackVsShowerMultiplicity->Fill(nTracks, nShowers, eventWeight);
+
         // --------------------------------------------------------------------
         // Mode vs E_nu stack
         // --------------------------------------------------------------------
@@ -1213,6 +1227,10 @@ void backgroundPlots::Loop()
 
     std::array<THStack*, nPlotCategories> hsNuScoreByCat;
     std::array<TLegend*, nPlotCategories> legNuScoreByCat;
+    std::array<THStack*, nPlotCategories> hsTrackMultiplicityByCat;
+    std::array<TLegend*, nPlotCategories> legTrackMultiplicityByCat;
+    std::array<THStack*, nPlotCategories> hsShowerMultiplicityByCat;
+    std::array<TLegend*, nPlotCategories> legShowerMultiplicityByCat;
 
     for (int iCat = 0; iCat < nPlotCategories; ++iCat)
     {
@@ -1221,11 +1239,20 @@ void backgroundPlots::Loop()
         hsNuScoreByCat.at(iCat) = new THStack(Form("hsNuScore_%d", iCat), "NuScore"); //use Form()
         legNuScoreByCat.at(iCat) = new TLegend(0.75, 0.65, 0.95, 0.90);
         if(iCat == 1){
-            for (int i = 0; i < 2; ++i){
+            for (int i = 0; i < 2; ++i){ // signal + othre hyperons
                 hNuScoreByType.at(i)->SetFillColorAlpha(sampleTypeColors.at(i), 0.75);
                 hNuScoreByType.at(i)->SetLineColor(kBlack);
                 hsNuScoreByCat.at(iCat)->Add(hNuScoreByType.at(i));
                 legNuScoreByCat.at(iCat)->AddEntry(hNuScoreByType.at(i), eventTypeLabels.at(i).c_str(), "f");
+
+                hTrackMultiplicityByType.at(i)->SetFillColorAlpha(sampleTypeColors.at(i), 0.75);
+                hTrackMultiplicityByType.at(i)->SetLineColor(kBlack);
+                hsTrackMultiplicityByCat.at(iCat)->Add(hTrackMultiplicityByType.at(i));
+                legTrackMultiplicityByCat.at(iCat)->AddEntry(hTrackMultiplicityByType.at(i), eventTypeLabels.at(i).c_str(), "f");
+                hShowerMultiplicityByType.at(i)->SetFillColorAlpha(sampleTypeColors.at(i), 0.75);
+                hShowerMultiplicityByType.at(i)->SetLineColor(kBlack);
+                hsShowerMultiplicityByCat.at(iCat)->Add(hShowerMultiplicityByType.at(i));
+                legShowerMultiplicityByCat.at(iCat)->AddEntry(hShowerMultiplicityByType.at(i), eventTypeLabels.at(i).c_str(), "f");
             }
 
             TCanvas* cNuScore = new TCanvas("cNuScore", "NuScore", 1600, 1200);
@@ -1238,16 +1265,42 @@ void backgroundPlots::Loop()
             DrawCutLine(cNuScore, 0.48);
 
             cNuScore->Print(Form("plots/nuScore_%d.png", iCat));
+
+            TCanvas* cTrackMultiplicity = new TCanvas("cTrackMultiplicity", "TrackMultiplicity", 1600, 1200);
+            cTrackMultiplicity->SetRightMargin(0.05);
+            hsTrackMultiplicityByCat.at(iCat)->Draw("HIST");
+            hsTrackMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Track Multiplicity");
+            hsTrackMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
+            legTrackMultiplicityByCat.at(iCat)->Draw();
+            cTrackMultiplicity->Print(Form("plots/trackMultiplicity_%d.png", iCat));
+
+            TCanvas* cShowerMultiplicity = new TCanvas("cShowerMultiplicity", "ShowerMultiplicity", 1600, 1200);
+            cShowerMultiplicity->SetRightMargin(0.05);
+            hsShowerMultiplicityByCat.at(iCat)->Draw("HIST");
+            hsShowerMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Shower Multiplicity");
+            hsShowerMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
+            legShowerMultiplicityByCat.at(iCat)->Draw();
+            cShowerMultiplicity->Print(Form("plots/showerMultiplicity_%d.png", iCat));
         }
 
         if(iCat == 2)
         {
-            for (int i = 2; i < 5; ++i)
+            for (int i = 2; i < 5; ++i) // beam bkg + dirt + cosmic
             {
                 hNuScoreByType.at(i)->SetFillColorAlpha(sampleTypeColors.at(i), 0.75);
                 hNuScoreByType.at(i)->SetLineColor(kBlack);
                 hsNuScoreByCat.at(iCat)->Add(hNuScoreByType.at(i));
                 legNuScoreByCat.at(iCat)->AddEntry(hNuScoreByType.at(i), eventTypeLabels.at(i).c_str(), "f");
+
+                hTrackMultiplicityByType.at(i)->SetFillColorAlpha(sampleTypeColors.at(i), 0.75);
+                hTrackMultiplicityByType.at(i)->SetLineColor(kBlack);
+                hsTrackMultiplicityByCat.at(iCat)->Add(hTrackMultiplicityByType.at(i));
+                legTrackMultiplicityByCat.at(iCat)->AddEntry(hTrackMultiplicityByType.at(i), eventTypeLabels.at(i).c_str(), "f");
+
+                hShowerMultiplicityByType.at(i)->SetFillColorAlpha(sampleTypeColors.at(i), 0.75);
+                hShowerMultiplicityByType.at(i)->SetLineColor(kBlack);
+                hsShowerMultiplicityByCat.at(iCat)->Add(hShowerMultiplicityByType.at(i));
+                legShowerMultiplicityByCat.at(iCat)->AddEntry(hShowerMultiplicityByType.at(i), eventTypeLabels.at(i).c_str(), "f");
             } 
 
             TCanvas* cNuScore = new TCanvas("cNuScore", "NuScore", 1600, 1200);
@@ -1260,6 +1313,22 @@ void backgroundPlots::Loop()
             DrawCutLine(cNuScore, 0.48);
 
             cNuScore->Print(Form("plots/nuScore_%d.png", iCat));
+
+            TCanvas* cTrackMultiplicity = new TCanvas("cTrackMultiplicity", "TrackMultiplicity", 1600, 1200);
+            cTrackMultiplicity->SetRightMargin(0.05);
+            hsTrackMultiplicityByCat.at(iCat)->Draw("HIST");
+            hsTrackMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Track Multiplicity");
+            hsTrackMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
+            legTrackMultiplicityByCat.at(iCat)->Draw();
+            cTrackMultiplicity->Print(Form("plots/trackMultiplicity_%d.png", iCat));
+
+            TCanvas* cShowerMultiplicity = new TCanvas("cShowerMultiplicity", "ShowerMultiplicity", 1600, 1200);
+            cShowerMultiplicity->SetRightMargin(0.05);
+            hsShowerMultiplicityByCat.at(iCat)->Draw("HIST");
+            hsShowerMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Shower Multiplicity");
+            hsShowerMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
+            legShowerMultiplicityByCat.at(iCat)->Draw();
+            cShowerMultiplicity->Print(Form("plots/showerMultiplicity_%d.png", iCat));
         }
 
     }
