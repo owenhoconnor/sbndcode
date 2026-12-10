@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include <TLine.h>
+#include "SBNDStyle.h"
 
 // ============================================================================
 // EVENT TYPE DEFINITIONS
@@ -594,7 +595,7 @@ void DrawCutLine(TCanvas* canvas, double cutValue)
 
     line->SetLineColor(kRed + 1);
     line->SetLineStyle(2);
-    line->SetLineWidth(3);
+    line->SetLineWidth(4);
     line->Draw("SAME");
 
     canvas->Modified();
@@ -649,10 +650,10 @@ void backgroundPlots::Loop()
         hPFPMultiplicityByType.at(i) = new TH1F(Form("hPFPMultiplicityByType_%d", i), "", 20, -0.5, 19.5);
         hPFPMultiplicityByType.at(i)->SetDirectory(nullptr);
 
-        hTrackMultiplicityByType.at(i) = new TH1F(Form("hTrackMultiplicityByType_%d", i), "", 20, -0.5, 19.5);
+        hTrackMultiplicityByType.at(i) = new TH1F(Form("hTrackMultiplicityByType_%d", i), "", 8, -0.5, 7.5);
         hTrackMultiplicityByType.at(i)->SetDirectory(nullptr);
 
-        hShowerMultiplicityByType.at(i) = new TH1F(Form("hShowerMultiplicityByType_%d", i), "", 20, -0.5, 19.5);
+        hShowerMultiplicityByType.at(i) = new TH1F(Form("hShowerMultiplicityByType_%d", i), "", 8, -0.5, 7.5);
         hShowerMultiplicityByType.at(i)->SetDirectory(nullptr);
     }
 
@@ -660,7 +661,7 @@ void backgroundPlots::Loop()
     // Track multiplicity vs shower multiplicity 2D histogram (signal v combined bkg)
     // ------------------------------------------------------------------------
     for (int i = 0; i < 2; ++i){
-        hTrackVsShowerMultiplicityByType.at(i) = new TH2F(Form("hTrackVsShowerMultiplicityByType_%d", i), "", 20, -0.5, 19.5, 20, -0.5, 19.5);
+        hTrackVsShowerMultiplicityByType.at(i) = new TH2F(Form("hTrackVsShowerMultiplicityByType_%d", i), "", 8, -0.5, 7.5, 8, -0.5, 7.5);
         hTrackVsShowerMultiplicityByType.at(i)->SetDirectory(nullptr);
     }
 
@@ -1086,6 +1087,12 @@ void backgroundPlots::Loop()
         // ----------------------------------------------------------------
         // Track multiplicity vs shower multiplicity 2D histogram
         // ----------------------------------------------------------------
+        if(sampleType == 0){ // signal or other hyperon sample
+            hTrackVsShowerMultiplicityByType.at(0)->Fill(nTracks, nShowers, eventWeight);
+        }
+        else if(sampleType == 2 || sampleType == 3 || sampleType == 4){ // beam bkg + dirt + cosmic
+            hTrackVsShowerMultiplicityByType.at(1)->Fill(nTracks, nShowers, eventWeight);
+        }
         //hTrackVsShowerMultiplicity->Fill(nTracks, nShowers, eventWeight);
 
         // --------------------------------------------------------------------
@@ -1199,9 +1206,9 @@ void backgroundPlots::Loop()
 
     std::array<int, 5> sampleTypeColors = {
         kGreen + 2,
-        kMagenta + 2,
+        kTeal + 1,
         kRed + 1,
-        kBlue + 2,
+        kBrown - 1,
         kAzure + 7
     };
 
@@ -1276,6 +1283,8 @@ void backgroundPlots::Loop()
             hsTrackMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Track Multiplicity");
             hsTrackMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
             legTrackMultiplicityByCat.at(iCat)->Draw();
+            DrawCutLine(cTrackMultiplicity, 2.5);
+            DrawCutLine(cTrackMultiplicity, 3.5);
             cTrackMultiplicity->Print(Form("plots/trackMultiplicity_%d.png", iCat));
 
             TCanvas* cShowerMultiplicity = new TCanvas("cShowerMultiplicity", "ShowerMultiplicity", 1600, 1200);
@@ -1284,6 +1293,8 @@ void backgroundPlots::Loop()
             hsShowerMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Shower Multiplicity");
             hsShowerMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
             legShowerMultiplicityByCat.at(iCat)->Draw();
+            DrawCutLine(cShowerMultiplicity, 0.5);
+            DrawCutLine(cShowerMultiplicity, 1.5);
             cShowerMultiplicity->Print(Form("plots/showerMultiplicity_%d.png", iCat));
         }
 
@@ -1324,6 +1335,8 @@ void backgroundPlots::Loop()
             hsTrackMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Track Multiplicity");
             hsTrackMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
             legTrackMultiplicityByCat.at(iCat)->Draw();
+            DrawCutLine(cTrackMultiplicity, 2.5);
+            DrawCutLine(cTrackMultiplicity, 3.5);
             cTrackMultiplicity->Print(Form("plots/trackMultiplicity_%d.png", iCat));
 
             TCanvas* cShowerMultiplicity = new TCanvas("cShowerMultiplicity", "ShowerMultiplicity", 1600, 1200);
@@ -1332,16 +1345,28 @@ void backgroundPlots::Loop()
             hsShowerMultiplicityByCat.at(iCat)->GetXaxis()->SetTitle("Shower Multiplicity");
             hsShowerMultiplicityByCat.at(iCat)->GetYaxis()->SetTitle("Interactions");
             legShowerMultiplicityByCat.at(iCat)->Draw();
+            DrawCutLine(cShowerMultiplicity, 0.5);
+            DrawCutLine(cShowerMultiplicity, 1.5);
             cShowerMultiplicity->Print(Form("plots/showerMultiplicity_%d.png", iCat));
         }
 
     }
 
-    /*for (int i = 0; i < 2; ++i) // signal vs combined background
+    // Track v Shower multiplicity 2D histograms for signal & combined bkg
+    gStyle->SetPaintTextFormat(".3g");
+    for (int i = 0; i < 2; ++i) // signal vs combined background
     { 
-        continue;
+        TCanvas* cTrackVsShowerMultiplicity = new TCanvas("cTrackVsShowerMultiplicity", "TrackVsShowerMultiplicity", 1600, 1200);
+        cTrackVsShowerMultiplicity->SetRightMargin(0.05);
+        float integral = hTrackVsShowerMultiplicityByType.at(i)->Integral();
+        hTrackVsShowerMultiplicityByType.at(i)->Scale(1.0/integral);
+        hTrackVsShowerMultiplicityByType.at(i)->Draw("COLZ TEXT");
+        hTrackVsShowerMultiplicityByType.at(i)->GetXaxis()->SetTitle("Track Multiplicity");
+        hTrackVsShowerMultiplicityByType.at(i)->GetYaxis()->SetTitle("Shower Multiplicity");
+        //legTrackVsShowerMultiplicity->Draw();
+        cTrackVsShowerMultiplicity->Print(Form("plots/trackVsShowerMultiplicity_%d.png", i));
     }
-
+/*
     for (int i = 0; i < 2; ++i) // signal vs other hyperons -> CREATE VAR FOR nHyperonTypes
     { 
 
