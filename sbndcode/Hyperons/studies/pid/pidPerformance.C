@@ -41,16 +41,16 @@ void pidPerformance(const std::string& input, const std::string& output,
     TTreeReaderValue<std::vector<int>> hits(reader, "pfpNMatchedHits");
     TTreeReaderValue<std::vector<float>> purity(reader, "pfpTruthPurity");
     // Read vector<bool> as a whole, avoiding its proxy-element complications.
-    using BoolReader = TTreeReaderValue<std::vector<bool>>;
+    using IntReader = TTreeReaderValue<std::vector<int>>;
     using FloatReader = TTreeReaderValue<std::vector<float>>;
-    std::array<std::unique_ptr<BoolReader>, kNPlanes> validChi2, validPIDA;
+    std::array<std::unique_ptr<IntReader>, kNPlanes> validChi2, validPIDA;
     std::array<std::array<std::unique_ptr<FloatReader>, NObservables>, kNPlanes> scores;
     using Hist = std::unique_ptr<TH1D>;
     Hist hist[kNPlanes][NObservables][NSpecies];
     for (int p = 0; p < kNPlanes; ++p) {
         const std::string suffix = "Plane" + std::to_string(p);
-        validChi2[p] = std::make_unique<BoolReader>(reader, ("pfpHasChi2PID" + suffix).c_str());
-        validPIDA[p] = std::make_unique<BoolReader>(reader, ("pfpHasPIDA" + suffix).c_str());
+        validChi2[p] = std::make_unique<IntReader>(reader, ("pfpHasChi2PID" + suffix).c_str());
+        validPIDA[p] = std::make_unique<IntReader>(reader, ("pfpHasPIDA" + suffix).c_str());
         for (int o = 0; o < NObservables; ++o) {
             scores[p][o] = std::make_unique<FloatReader>(reader, ("pfp" + observableNames[o] + suffix).c_str());
             for (int s = 0; s < NSpecies; ++s) {
